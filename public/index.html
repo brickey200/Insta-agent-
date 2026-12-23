@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instagram AI Agent</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0a0a0f; color: #e8e8ed; min-height: 100vh;
+    display: flex; flex-direction: column;
+  }
+  .header {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    padding: 16px 24px; display: flex; align-items: center;
+    justify-content: space-between; border-bottom: 1px solid #2a2a3a;
+  }
+  .header h1 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .header h1 span { font-size: 24px; }
+  .status-badge {
+    padding: 6px 14px; border-radius: 20px; font-size: 12px;
+    font-weight: 500; display: flex; align-items: center; gap: 6px;
+  }
+  .status-badge.disconnected { background: rgba(239,68,68,.15); color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+  .status-badge.connected { background: rgba(34,197,94,.15); color: #4ade80; border: 1px solid rgba(34,197,94,.3); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .main { display: flex; flex: 1; overflow: hidden; }
+  .sidebar { width: 220px; background: #111118; border-left: 1px solid #1e1e2a; padding: 16px 0; flex-shrink: 0; }
+  .nav-item {
+    padding: 12px 20px; cursor: pointer; display: flex; align-items: center;
+    gap: 12px; font-size: 14px; color: #8888a0; transition: all .15s;
+    border-right: 3px solid transparent;
+  }
+  .nav-item:hover { background: #1a1a24; color: #c8c8d8; }
+  .nav-item.active { background: #1a1a24; color: #e8e8ed; border-right-color: #8b5cf6; }
+  .nav-item .icon { font-size: 18px; width: 24px; text-align: center; }
+  .content { flex: 1; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+  .panel { background: #16161f; border: 1px solid #1e1e2a; border-radius: 12px; padding: 20px; }
+  .panel h2 { font-size: 15px; font-weight: 600; margin-bottom: 14px; color: #c8c8d8; display: flex; align-items: center; gap: 8px; }
+  .connect-box { text-align: center; padding: 40px 20px; }
+  .connect-box .big-icon { font-size: 48px; margin-bottom: 12px; }
+  .connect-box h3 { font-size: 18px; margin-bottom: 8px; }
+  .connect-box p { font-size: 13px; color: #8888a0; margin-bottom: 20px; line-height: 1.6; }
+  .btn {
+    padding: 10px 24px; border-radius: 8px; border: none; font-size: 14px;
+    font-weight: 500; cursor: pointer; transition: all .15s;
+    display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+  }
+  .btn-primary { background: linear-gradient(135deg,#8b5cf6,#6d28d9); color: #fff; }
+  .btn-primary:hover { opacity: .9; transform: translateY(-1px); }
+  .btn-secondary { background: #1e1e2a; color: #c8c8d8; border: 1px solid #2a2a3a; }
+  .btn-secondary:hover { background: #252533; }
+  .btn-sm { padding: 6px 14px; font-size: 12px; }
+  .btn-danger { background: rgba(239,68,68,.15); color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 12px; }
+  .stat-card { background: #1a1a24; border-radius: 10px; padding: 16px; text-align: center; }
+  .stat-card .value { font-size: 24px; font-weight: 700; color: #e8e8ed; }
+  .stat-card .label { font-size: 12px; color: #8888a0; margin-top: 4px; }
+  .chat-box {
+    height: 300px; overflow-y: auto; background: #0d0d12; border-radius: 10px;
+    padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px;
+  }
+  .msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
+  .msg.user { background: #8b5cf6; color: #fff; align-self: flex-end; border-bottom-left-radius: 4px; }
+  .msg.agent { background: #1e1e2a; color: #c8c8d8; align-self: flex-start; border-bottom-right-radius: 4px; }
+  .msg.system { background: transparent; color: #666680; font-size: 12px; align-self: center; text-align: center; }
+  .chat-input-row { display: flex; gap: 8px; }
+  .chat-input-row input {
+    flex: 1; background: #0d0d12; border: 1px solid #2a2a3a; border-radius: 8px;
+    padding: 10px 14px; color: #e8e8ed; font-size: 13px; outline: none;
+  }
+  .chat-input-row input:focus { border-color: #8b5cf6; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 12px; color: #8888a0; margin-bottom: 6px; }
+  .form-group input, .form-group textarea, .form-group select {
+    width: 100%; background: #0d0d12; border: 1px solid #2a2a3a;
+    border-radius: 8px; padding: 10px 14px; color: #e8e8ed; font-size: 13px;
+    outline: none; font-family: inherit;
+  }
+  .form-group input:focus, .form-group textarea:focus { border-color: #8b5cf6; }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+  .post-item {
+    display: flex; align-items: center; gap: 12px; padding: 12px;
+    background: #1a1a24; border-radius: 8px; margin-bottom: 8px;
+  }
+  .post-thumb {
+    width: 44px; height: 44px; border-radius: 8px; background: #2a2a3a;
+    display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;
+  }
+  .post-info { flex: 1; }
+  .post-info .caption { font-size: 13px; color: #c8c8d8; }
+  .post-info .meta { font-size: 11px; color: #666680; margin-top: 2px; }
+  .post-actions { display: flex; gap: 6px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid #1e1e2a; padding-bottom: 8px; }
+  .tab {
+    padding: 8px 16px; border-radius: 6px; font-size: 13px; cursor: pointer;
+    color: #8888a0; background: transparent; border: none;
+  }
+  .tab:hover { background: #1a1a24; color: #c8c8d8; }
+  .tab.active { background: #8b5cf6; color: #fff; }
+  .empty { text-align: center; padding: 30px; color: #555568; font-size: 13px; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: #1e1e2a; border: 1px solid #2a2a3a; padding: 12px 24px;
+    border-radius: 10px; font-size: 13px; transition: transform .3s; z-index: 1000;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .hidden { display: none !important; }
+  @media (max-width: 700px) {
+    .sidebar { width: 60px; }
+    .nav-item span:not(.icon) { display: none; }
+    .nav-item { justify-content: center; padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1><span>🤖</span> Instagram AI Agent</h1>
+  <div id="statusBadge" class="status-badge disconnected">
+    <span class="status-dot"></span>
+    <span id="statusText">Disconnected</span>
+  </div>
+</div>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="nav-item active" data-tab="dashboard"><span class="icon">📊</span><span>Dashboard</span></div>
+    <div class="nav-item" data-tab="chat"><span class="icon">💬</span><span>AI Chat</span></div>
+    <div class="nav-item" data-tab="publish"><span class="icon">📤</span><span>Publish</span></div>
+    <div class="nav-item" data-tab="comments"><span class="icon">💭</span><span>Comments</span></div>
+    <div class="nav-item" data-tab="insights"><span class="icon">📈</span><span>Insights</span></div>
+  </div>
+
+  <div class="content">
+    <!-- Dashboard -->
+    <div id="tab-dashboard" class="tab-content">
+      <div class="panel">
+        <h2>🔌 Connection</h2>
+        <div id="connectArea" class="connect-box">
+          <div class="big-icon">🔗</div>
+          <h3>Server se connect nahi ho raha</h3>
+          <p>
+            Pehle backend server chalayein (server.js) aur .env mein<br>
+            IG_ACCESS_TOKEN + IG_USER_ID daalein.<br>
+            <small style="color:#555568;">Phir ye page automatically connect ho jayega.</small>
+          </p>
+          <button class="btn btn-primary" onclick="init()">🔄 Retry</button>
+        </div>
+        <div id="connectedArea" class="hidden">
+          <div class="stats-grid">
+            <div class="stat-card"><div class="value" id="statFollowers">—</div><div class="label">Followers</div></div>
+            <div class="stat-card"><div class="value" id="statPosts">—</div><div class="label">Posts</div></div>
+            <div class="stat-card"><div class="value" id="statReach">—</div><div class="label">Reach</div></div>
+            <div class="stat-card"><div class="value" id="statEngagement">—</div><div class="label">Engagement</div></div>
+          </div>
+          <div style="margin-top:16px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="refreshStats()">🔄 Refresh</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>⚡ Quick Actions</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="showTab('publish')">📤 New Post</button>
+          <button class="btn btn-secondary btn-sm" onclick="showTab('chat')">💬 Ask AI</button>
+          <button class="btn btn-secondary btn-sm" onclick="showTab('comments')">💭 Comments</button>
+          <button class="btn btn-secondary btn-sm" onclick="showTab('insights')">📈 Insights</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Chat -->
+    <div id="tab-chat" class="tab-content hidden">
+      <div class="panel">
+        <h2>💬 AI Agent Chat</h2>
+        <div class="chat-box" id="chatBox">
+          <div class="msg system">Poochein: "Mere stats batao" ya "post publish karo"</div>
+        </div>
+        <div class="chat-input-row">
+          <input type="text" id="chatInput" placeholder="Type your message..." onkeypress="if(event.key==='Enter') sendChat()">
+          <button class="btn btn-primary" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Publish -->
+    <div id="tab-publish" class="tab-content hidden">
+      <div class="panel">
+        <h2>📤 New Post</h2>
+        <div class="form-group">
+          <label>Media URL (public HTTPS)</label>
+          <input type="text" id="pubMediaUrl" placeholder="https://example.com/image.jpg">
+        </div>
+        <div class="form-group">
+          <label>Caption</label>
+          <textarea id="pubCaption" placeholder="Post caption likhein..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <select id="pubType">
+            <option value="IMAGE">Image</option>
+            <option value="REELS">Reel</option>
+            <option value="STORY">Story</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="publishPost()">📤 Publish</button>
+        <span id="pubStatus" style="margin-right:12px; font-size:12px; color:#8888a0;"></span>
+      </div>
+      <div class="panel">
+        <h2>📋 Recent Posts</h2>
+        <div id="postList"><div class="empty">Koi post nahi.</div></div>
+      </div>
+    </div>
+
+    <!-- Comments -->
+    <div id="tab-comments" class="tab-content hidden">
+      <div class="panel">
+        <h2>💭 Comments</h2>
+        <div id="commentList"><div class="empty">Comments load karne ke liye connect karein.</div></div>
+      </div>
+    </div>
+
+    <!-- Insights -->
+    <div id="tab-insights" class="tab-content hidden">
+      <div class="panel">
+        <h2>📈 Account Insights</h2>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="value" id="insReach">—</div><div class="label">Reach</div></div>
+          <div class="stat-card"><div class="value" id="insImpressions">—</div><div class="label">Impressions</div></div>
+          <div class="stat-card"><div class="value" id="insProfileViews">—</div><div class="label">Profile Views</div></div>
+          <div class="stat-card"><div class="value" id="insWebsiteClicks">—</div><div class="label">Website Clicks</div></div>
+        </div>
+        <button class="btn btn-secondary btn-sm" style="margin-top:14px;" onclick="loadInsights()">🔄 Load Insights</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = ''; // same origin — backend is file ko serve karta hai
+const state = { connected: false, posts: [] };
+
+async function init() {
+  try {
+    const r = await fetch(`${API}/api/health`).then(x => x.json());
+    if (r.ok && r.configured) {
+      state.connected = true;
+      updateConnectionUI();
+      refreshStats();
+      loadPosts();
+      loadInsights();
+    } else {
+      state.connected = false;
+      updateConnectionUI();
+      toast('⚠️ Render mein token/IG User ID daalein');
+    }
+  } catch (e) {
+    state.connected = false;
+    updateConnectionUI();
+    toast('❌ Server se connect nahi ho raha');
+  }
+}
+
+function updateConnectionUI() {
+  const badge = document.getElementById('statusBadge');
+  const text = document.getElementById('statusText');
+  const connectArea = document.getElementById('connectArea');
+  const connectedArea = document.getElementById('connectedArea');
+  if (state.connected) {
+    badge.className = 'status-badge connected';
+    text.textContent = 'Connected';
+    connectArea.classList.add('hidden');
+    connectedArea.classList.remove('hidden');
+  } else {
+    badge.className = 'status-badge disconnected';
+    text.textContent = 'Disconnected';
+    connectArea.classList.remove('hidden');
+    connectedArea.classList.add('hidden');
+  }
+}
+
+async function refreshStats() {
+  if (!state.connected) return;
+  try {
+    const r = await fetch(`${API}/api/stats`).then(x => x.json());
+    if (r.error) { toast('❌ ' + JSON.stringify(r.error)); return; }
+    document.getElementById('statFollowers').textContent = (r.followers || 0).toLocaleString();
+    document.getElementById('statPosts').textContent = r.posts || 0;
+  } catch(e) {}
+  try {
+    const ins = await fetch(`${API}/api/insights`).then(x => x.json());
+    document.getElementById('statReach').textContent = (ins.reach || 0).toLocaleString();
+    const engagement = ins.reach ? Math.round((ins.impressions / ins.reach) * 10) / 10 : 0;
+    document.getElementById('statEngagement').textContent = engagement + '%';
+  } catch(e) {}
+}
+
+async function loadPosts() {
+  if (!state.connected) return;
+  try {
+    const r = await fetch(`${API}/api/posts`).then(x => x.json());
+    state.posts = r.posts || [];
+    renderPosts();
+  } catch(e) {}
+}
+
+function renderPosts() {
+  const list = document.getElementById('postList');
+  if (!state.posts.length) {
+    list.innerHTML = '<div class="empty">Koi post nahi.</div>';
+    return;
+  }
+  list.innerHTML = state.posts.map(p => `
+    <div class="post-item">
+      <div class="post-thumb">${p.media_type === 'VIDEO' ? '🎬' : '🖼️'}</div>
+      <div class="post-info">
+        <div class="caption">${escapeHtml((p.caption || '(no caption)').slice(0, 80))}</div>
+        <div class="meta">${p.media_type} · ❤️ ${p.like_count || 0} · 💬 ${p.comments_count || 0} · ${new Date(p.timestamp).toLocaleDateString()}</div>
+      </div>
+      <div class="post-actions">
+        <a class="btn btn-secondary btn-sm" href="${p.permalink}" target="_blank">🔗</a>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function publishPost() {
+  if (!state.connected) { toast('❌ Pehle connect karein'); return; }
+  const mediaUrl = document.getElementById('pubMediaUrl').value.trim();
+  const caption = document.getElementById('pubCaption').value.trim();
+  const type = document.getElementById('pubType').value;
+  if (!mediaUrl) { toast('❌ Media URL chahiye'); return; }
+
+  document.getElementById('pubStatus').textContent = '⏳ Publishing...';
+  try {
+    const r = await fetch(`${API}/api/publish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mediaUrl, caption, type })
+    }).then(x => x.json());
+
+    if (r.error) {
+      document.getElementById('pubStatus').textContent = '❌ Failed';
+      toast('❌ ' + JSON.stringify(r.error));
+      return;
+    }
+    document.getElementById('pubStatus').textContent = '✅ Published: ' + r.id;
+    document.getElementById('pubMediaUrl').value = '';
+    document.getElementById('pubCaption').value = '';
+    loadPosts();
+    setTimeout(() => { document.getElementById('pubStatus').textContent = ''; }, 4000);
+  } catch(e) {
+    document.getElementById('pubStatus').textContent = '❌ Error';
+    toast('❌ Network error');
+  }
+}
+
+async function loadComments() {
+  if (!state.connected) return;
+  const list = document.getElementById('commentList');
+  list.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const r = await fetch(`${API}/api/comments`).then(x => x.json());
+    const all = r.comments || [];
+    if (!all.length) { list.innerHTML = '<div class="empty">Koi comment nahi.</div>'; return; }
+    list.innerHTML = all.map(c => `
+      <div class="post-item">
+        <div class="post-thumb">💬</div>
+        <div class="post-info">
+          <div class="caption"><strong>@${escapeHtml(c.username)}</strong>: ${escapeHtml(c.text)}</div>
+          <div class="meta">${escapeHtml(c.postCaption || '')}</div>
+        </div>
+        <div class="post-actions">
+          <button class="btn btn-primary btn-sm" onclick="replyComment('${c.id}')">Reply</button>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) { list.innerHTML = '<div class="empty">Failed to load.</div>'; }
+}
+
+async function replyComment(commentId) {
+  const msg = prompt('Reply text:');
+  if (!msg) return;
+  try {
+    const r = await fetch(`${API}/api/comments/reply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commentId, message: msg })
+    }).then(x => x.json());
+    if (r.error) toast('❌ ' + JSON.stringify(r.error));
+    else { toast('✅ Reply sent'); loadComments(); }
+  } catch(e) { toast('❌ Network error'); }
+}
+
+async function loadInsights() {
+  if (!state.connected) return;
+  try {
+    const r = await fetch(`${API}/api/insights`).then(x => x.json());
+    if (r.error) { toast('❌ ' + JSON.stringify(r.error)); return; }
+    document.getElementById('insReach').textContent = (r.reach || 0).toLocaleString();
+    document.getElementById('insImpressions').textContent = (r.impressions || 0).toLocaleString();
+    document.getElementById('insProfileViews').textContent = (r.profile_views || 0).toLocaleString();
+    document.getElementById('insWebsiteClicks').textContent = (r.website_clicks || 0).toLocaleString();
+  } catch(e) {}
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  addChatMessage(text, 'user');
+  input.value = '';
+  try {
+    const r = await fetch(`${API}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text })
+    }).then(x => x.json());
+    addChatMessage(r.reply || r.error || 'No response', 'agent');
+  } catch(e) { addChatMessage('Network error', 'agent'); }
+}
+
+function addChatMessage(text, type) {
+  const box = document.getElementById('chatBox');
+  const div = document.createElement('div');
+  div.className = 'msg ' + type;
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  const nav = document.querySelector(`.nav-item[data-tab="${name}"]`);
+  if (nav) nav.classList.add('active');
+  if (name === 'comments' && state.connected) loadComments();
+  if (name === 'insights' && state.connected) loadInsights();
+}
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.addEventListener('click', () => showTab(el.dataset.tab));
+});
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+}
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timeout);
+  t._timeout = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+init();
+</script>
+</body>
+</html>
